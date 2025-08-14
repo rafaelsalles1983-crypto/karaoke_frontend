@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Karaokê - Página Principal</title>
+  <!-- Meta tag para mobile -->
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0; padding: 20px;
+      background: #121212;
+      color: #eee;
+    }
+    .container {
+      display: flex;
+      gap: 20px;
+      max-width: 1200px;
+      margin: auto;
+    }
+    .main-content {
+      flex: 3;
+      background: #222;
+      padding: 20px;
+      border-radius: 8px;
+      min-height: 500px;
+    }
+    .sidebar {
+      flex: 1;
+      max-width: 300px;
+      background: #333;
+      padding: 15px;
+      border-radius: 8px;
+      height: fit-content;
+    }
+    .sidebar h3 {
+      margin-top: 0;
+      color: #f90;
+    }
+    #busca {
+      width: 100%;
+      padding: 8px;
+      margin-bottom: 12px;
+      border-radius: 4px;
+      border: none;
+      font-size: 1em;
+    }
+    #listaMusicas {
+      list-style: none;
+      padding-left: 0;
+      max-height: 400px;
+      overflow-y: auto;
+      color: #eee;
+    }
+    #listaMusicas li {
+      padding: 6px 8px;
+      border-bottom: 1px solid #444;
+      cursor: pointer;
+    }
+    #listaMusicas li:hover {
+      background: #444;
+    }
+    /* Player area */
+    #player-area {
+      margin-top: 20px;
+      background: #111;
+      padding: 15px;
+      border-radius: 8px;
+      display: none;
+      color: #eee;
+    }
+    #player-title {
+      font-size: 1.5rem;
+      margin-bottom: 10px;
+      color: #f90;
+    }
+    #player-audio {
+      width: 100%;
+      outline: none;
+      margin-bottom: 15px;
+    }
+    #player-letra {
+      list-style: none;
+      padding-left: 0;
+      max-height: 200px;
+      overflow-y: auto;
+      font-size: 1.2rem;
+      line-height: 1.6rem;
+    }
+    #player-letra li {
+      padding: 3px 0;
+      color: #aaa;
+      transition: color 0.3s, font-weight 0.3s;
+    }
+    #player-letra li.active {
+      color: #1DB954;
+      font-weight: 700;
+      font-size: 1.4rem;
+    }
+    /* Destaques */
+    #destaques {
+      margin-top: 30px;
+      background: #222;
+      padding: 15px;
+      border-radius: 8px;
+    }
+    #destaques h3 {
+      color: #f90;
+      margin-top: 0;
+    }
+    #destaques ul {
+      list-style: none;
+      padding-left: 0;
+      color: #eee;
+    }
+    #destaques ul li {
+      padding: 6px 0;
+      border-bottom: 1px solid #444;
+    }
+
+    /* Media query para mobile */
+    @media (max-width: 767px) {
+      .container {
+        flex-direction: column;
+      }
+      .sidebar {
+        max-width: 100%;
+        margin-top: 20px;
+        height: auto;
+      }
+      .main-content {
+        min-height: auto;
+      }
+      /* Ajustes para toque e leitura */
+      #busca, button, input {
+        min-height: 44px;
+        font-size: 1.1em;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <div class="main-content">
+    <h1>Bem-vindo ao Karaokê</h1>
+    <p>Selecione uma música na lista ao lado para começar a cantar!</p>
+
+    <div id="player-area">
+      <div id="player-title"></div>
+      <audio id="player-audio" controls></audio>
+      <ul id="player-letra"></ul>
+    </div>
+
+    <div id="destaques">
+      <h3>Destaques da Semana</h3>
+      <ul>
+        {% for musica in destaques %}
+          <li><strong>{{ musica.titulo }}</strong> — {{ musica.artista }}</li>
+        {% else %}
+          <li>Nenhuma música cadastrada.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <h3>Top 10 mais acessadas</h3>
+    <input type="text" id="busca" placeholder="Buscar por nome ou ID" autocomplete="off" />
+    <ul id="listaMusicas">
+      {% for musica in top_musicas %}
+        <li data-id="{{ musica.id|string }}" data-titulo="{{ musica.titulo|lower }}">
+          <strong>{{ musica.titulo }}</strong> — {{ musica.artista }} (ID: {{ musica.id }})
+        </li>
+      {% else %}
+        <li>Nenhuma música cadastrada.</li>
+      {% endfor %}
+    </ul>
+  </div>
+
+</div>
+
+<script>
+  const buscaInput = document.getElementById('busca');
+  const lista = document.getElementById('listaMusicas');
+  const playerArea = document.getElementById('player-area');
+  const playerTitle = document.getElementById('player-title');
+  const playerAudio = document.getElementById('player-audio');
+  const playerLetra = document.getElementById('player-letra');
+
+  buscaInput.addEventListener('input', function() {
+    const filtro = this.value.toLowerCase();
+    const itens = lista.querySelectorAll('li');
+    itens.forEach(item => {
+      const titulo = item.getAttribute('data-titulo') || '';
+      const id = item.getAttribute('data-id') || '';
+      if (titulo.includes(filtro) || id.includes(filtro)) {
+        item.style.display = '';
+      } else {
+        item.style.display = 'none';
+      }
+    });
+  });
+
+  lista.addEventListener('click', e => {
+    const li = e.target.closest('li');
+    if (!li || li.style.display === 'none') return;
+
+    const id = li.getAttribute('data-id');
+    if (!id) return;
+
+    fetch(`/api/musica/${id}`)
+      .then(res => {
+        if (!res.ok) throw new Error('Erro ao buscar música');
+        return res.json();
+      })
+      .then(data => {
+        playerTitle.textContent = `${data.titulo} — ${data.artista}`;
+        playerAudio.src = data.audio_url;
+        playerAudio.play();
+
+        playerLetra.innerHTML = '';
+        data.letra.forEach((linha, idx) => {
+          const li = document.createElement('li');
+          li.textContent = linha.texto;
+          li.setAttribute('data-tempo', linha.tempo);
+          playerLetra.appendChild(li);
+        });
+
+        playerArea.style.display = 'block';
+
+        sincronizaLetra();
+      })
+      .catch(err => {
+        alert(err.message);
+      });
+  });
+
+  function sincronizaLetra() {
+    const linhas = playerLetra.querySelectorAll('li');
+
+    function atualizaLinhaAtual() {
+      const currentTime = playerAudio.currentTime;
+      let linhaAtual = 0;
+
+      for (let i = 0; i < linhas.length; i++) {
+        const tempo = parseFloat(linhas[i].getAttribute('data-tempo'));
+        if (currentTime >= tempo) {
+          linhaAtual = i;
+        } else {
+          break;
+        }
+      }
+
+      linhas.forEach((li, idx) => {
+        if (idx === linhaAtual) {
+          li.classList.add('active');
+          li.scrollIntoView({behavior: 'smooth', block: 'center'});
+        } else {
+          li.classList.remove('active');
+        }
+      });
+    }
+
+    playerAudio.removeEventListener('timeupdate', atualizaLinhaAtual);
+    playerAudio.addEventListener('timeupdate', atualizaLinhaAtual);
+  }
+</script>
+
+</body>
+</html>
